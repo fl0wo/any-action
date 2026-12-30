@@ -35,6 +35,7 @@ export function standIn(exchange: Exchange, page: Page, fakexUrl: string, approv
       if (!at) await new Promise((r) => setTimeout(r, 15));
     }
     if (!at) throw new Error(`The stand-in could not find ${selector}`);
+    page.onSpot({ x: at[0], y: at[1] });
     const mouse = { x: at[0], y: at[1], button: "left", clickCount: 1 };
     await Promise.all([page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...mouse }), page.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...mouse })]);
   };

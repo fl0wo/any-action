@@ -3,103 +3,165 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>any-action</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M7.6 4.9 26 13.2c2 .9 1.8 3.7-.3 4.3l-7 2-3.200 6.800c-.9 2-3.700 1.800-4.300-.3L4.900 7.700c-.6-1.900.9-3.600 2.700-2.800Z' fill='%23202020'/%3E%3C/svg%3E" />
 <style>
-  :root { --desk: #dfe7ee; --paper: #f7fafc; --ink: #15233b; --soft: #52627a; --rule: #b7c5d3; --blue: #2340c9; --slip: #ffdc5e; --bad: #a3242b; }
+  :root { --ink: #202020; --soft: #6b6b6b; --line: #e7e7e7; --wash: #f4f4f4; --press: #ececec; --go: #1f8a57; --bad: #b83c2e; --glow: #4aa8ff; --ease: cubic-bezier(.22, 1, .36, 1); color-scheme: light; }
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; background: var(--desk); color: var(--ink); font: 16px/1.45 "Avenir Next", Avenir, "Segoe UI", sans-serif; display: grid; grid-template-columns: minmax(330px, 400px) 1fr; }
-  aside { background: var(--paper); padding: 26px 26px 32px; display: flex; flex-direction: column; gap: 20px; height: 100vh; overflow: hidden; }
-  h1 { font-size: 19px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
-  label { display: block; font-weight: 600; margin-bottom: 7px; }
-  textarea { width: 100%; min-height: 92px; resize: vertical; font: inherit; color: inherit; padding: 11px 12px; border: 1.5px solid var(--rule); border-radius: 4px; background: #fff; overflow-wrap: anywhere; }
-  button { font: inherit; font-weight: 600; padding: 10px 18px; border: 1.5px solid var(--ink); border-radius: 4px; cursor: pointer; background: transparent; color: var(--ink); }
-  button.main { background: var(--ink); color: #fff; }
-  button:disabled { opacity: .45; cursor: default; }
-  :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
-  .examples { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 9px 0 14px; }
-  .examples button { border: 0; padding: 2px 0; font-weight: 500; color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
-  #clock { font-size: 58px; line-height: 1; font-weight: 500; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
-  #status { margin: 7px 0 0; color: var(--soft); overflow-wrap: anywhere; }
-  #status[data-phase="done"] { color: var(--ink); font-weight: 600; }
-  #status[data-phase="failed"] { color: var(--bad); font-weight: 600; }
-  .switch { display: grid; grid-template-columns: 20px 1fr; gap: 9px; font-weight: 500; margin: 0 0 14px; cursor: pointer; }
-  .switch input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--ink); }
-  .switch small { display: block; color: var(--soft); font-size: 14px; }
-  #desk { display: flex; gap: 18px; align-items: flex-start; flex: none; }
-  #mail { flex: 0 0 236px; background: #fff; padding: 16px 18px; border-radius: 2px; overflow-wrap: anywhere; font-size: 14px; }
-  #mail[hidden] { display: none; }
-  #mail b { display: block; } #mail strong { font-size: 21px; letter-spacing: .1em; font-variant-numeric: tabular-nums; }
-  #status[data-phase="person"], #status[data-phase="approval"] { color: var(--ink); font-weight: 600; }
-  /* The list scrolls by itself, so the clock never leaves the screen. */
-  ol { list-style: none; margin: 0; padding: 0; flex: 1 1 0; min-height: 90px; overflow-y: auto; }
-  li { display: grid; grid-template-columns: 58px 1fr; padding: 3px 0; font-size: 15px; overflow-wrap: anywhere; }
-  li.you span { font-weight: 600; } li.you span::before { content: ""; display: inline-block; width: 9px; height: 9px; background: var(--slip); outline: 1.5px solid var(--ink); margin-right: 8px; }
-  li time { color: var(--soft); font-variant-numeric: tabular-nums; }
-  /* The live view stays on top; whatever needs you lies under it, so nothing covers what you are asked about. */
-  main { padding: 26px; display: flex; flex-direction: column; gap: 18px; min-width: 0; height: 100vh; }
-  iframe { width: 100%; aspect-ratio: 16 / 9; flex: 0 1 auto; min-height: 220px; border: 0; border-radius: 4px; background: var(--ink); }
-  #slip { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 132px; column-gap: 24px; background: var(--slip); padding: 16px 20px 18px; border-radius: 2px; box-shadow: 0 16px 30px -16px rgb(21 35 59 / .5); }
-  #slip[hidden] { display: none; }
-  #slip h2 { font-size: 22px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -.01em; }
-  #slip p { margin: 0 0 10px; font-size: 14px; overflow-wrap: anywhere; }
-  dl { margin: 0; display: flex; flex-wrap: wrap; gap: 8px 30px; }
-  dt, dd { margin: 0; }
-  dt { font-size: 14px; }
-  dd { font-weight: 600; overflow-wrap: anywhere; }
-  .choices { grid-column: 2; grid-row: 1 / span 3; display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+  [hidden] { display: none !important; }
+  body { margin: 0; height: 100vh; background: #fff; color: var(--ink); font: 14px/1.5 "SF Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; display: grid; grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); }
+  h1, h2, p, ol, dl, dd { margin: 0; padding: 0; } ol { list-style: none; }
+  button, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .face { display: block; flex: none; overflow: visible; } #face .body { fill: var(--ink); stroke: var(--edge, none); stroke-width: 2.4; paint-order: stroke; stroke-linejoin: round; } #face .eye { fill: #fff; transform-box: fill-box; transform-origin: center; }
+
+  /* The conversation */
+  .talk { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; min-width: 0; }
+  header { display: flex; align-items: center; gap: 9px; padding: 20px 24px 12px; }
+  h1 { font-size: 17px; font-weight: 600; letter-spacing: -.025em; }
+  #thread { overflow-y: auto; padding: 12px 24px 20px; scrollbar-width: thin; scrollbar-color: #d5d5d5 transparent; }
+  #empty { height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+  #empty .face { margin-bottom: 20px; }
+  #empty h2 { font-size: 34px; line-height: 1.06; font-weight: 500; letter-spacing: -.05em; }
+  #empty p { color: var(--soft); margin: 12px 0 20px; max-width: 31ch; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill { border-radius: 999px; background: var(--wash); padding: 8px 15px; font-weight: 500; transition: background .12s, transform .12s; } .pill:hover { background: var(--press); } .pill:active { transform: scale(.98); }
+  .pill.dark { background: var(--ink); color: #fff; } .pill.dark:hover { background: #3a3a3a; } .pill:disabled { opacity: .45; cursor: default; }
+  #asked { width: fit-content; max-width: 86%; margin: 0 0 22px auto; padding: 9px 14px; border-radius: 18px; background: var(--wash); overflow-wrap: anywhere; }
+  .reply { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 11px; } .reply > .face { margin-top: 1px; }
+  summary { cursor: pointer; list-style: none; width: fit-content; border-radius: 6px; } summary::-webkit-details-marker { display: none; }
+  #status.busy { background: linear-gradient(90deg, var(--soft) 35%, #c9c9c9 50%, var(--soft) 65%) 0 / 220% 100%; background-clip: text; color: transparent; }
+  .count { color: var(--soft); font-size: 13px; }
+  #steps { margin: 8px 0 4px 1px; padding-left: 14px; border-left: 1px solid var(--line); }
+  #steps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 3px 0; font-size: 13px; color: var(--soft); }
+  #steps li.you { color: var(--ink); }
+  #steps em { font-style: normal; font-size: 12px; color: var(--ink); background: var(--wash); border-radius: 999px; padding: 1px 8px; margin-left: 7px; white-space: nowrap; }
+  #steps time { font-size: 12px; font-variant-numeric: tabular-nums; color: #767676; }
+  .card { border-radius: 18px; padding: 16px 18px; margin-top: 14px; overflow-wrap: anywhere; }
+  #mail { background: var(--wash); } #mail b { font-weight: 550; } #mail p { color: var(--soft); font-size: 13px; }
+  #mail-code { display: block; margin-top: 6px; font-size: 24px; font-weight: 550; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
+  #slip { background: #fff; box-shadow: 0 0 0 1px var(--line), 0 14px 38px -12px rgb(0 0 0 / .2); }
+  #slip h2 { font-size: 20px; font-weight: 550; letter-spacing: -.03em; line-height: 1.2; } #slip > p { color: var(--soft); font-size: 13px; margin: 3px 0 12px; }
+  dl div { display: grid; grid-template-columns: 92px minmax(0, 1fr); padding: 7px 0; border-top: 1px solid var(--line); } dt { color: var(--soft); } dd { font-weight: 550; }
+  .choices { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 12px; } .choices .pill { padding: 11px 20px; }
+  #result { margin-top: 12px; display: grid; grid-template-columns: 20px 1fr; gap: 8px; font-size: 15px; font-weight: 500; overflow-wrap: anywhere; } #result svg { margin-top: 2px; }
+  #result[data-phase="failed"] { color: var(--bad); }
   #stop { margin-top: 12px; }
-  #stop[hidden] { display: none; }
-  @media (prefers-reduced-motion: no-preference) { #slip { animation: place .22s ease-out; } @keyframes place { from { transform: translateY(20px) rotate(.8deg); } } }
-  @media (max-width: 860px) { body { grid-template-columns: 1fr; } aside { height: auto; } ol { flex: none; } main { padding: 14px; order: -1; height: auto; } #desk { flex-direction: column; align-items: stretch; } #slip { grid-template-columns: 1fr; } #mail { flex: none; } .choices { grid-column: 1; grid-row: auto; margin-top: 14px; } }
+
+  form { margin: 0 16px 16px; border-radius: 24px; box-shadow: 0 0 0 1px var(--line), 0 6px 24px rgb(0 0 0 / .07); padding: 14px 12px 10px 18px; transition: box-shadow .15s; }
+  form:focus-within { box-shadow: 0 0 0 1px #bdbdbd, 0 6px 24px rgb(0 0 0 / .09); }
+  textarea { display: block; width: 100%; height: 46px; max-height: 150px; field-sizing: content; min-height: 46px; resize: none; border: 0; outline: 0; background: none; padding: 0; overflow-wrap: anywhere; } textarea::placeholder { color: #767676; }
+  .tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
+  .switch { display: flex; align-items: center; gap: 9px; color: var(--soft); font-size: 13px; cursor: pointer; }
+  .switch input { appearance: none; margin: 0; width: 32px; height: 20px; border-radius: 99px; background: #c9c9c9; position: relative; cursor: pointer; transition: background .16s; flex: none; }
+  .switch input::before { content: ""; position: absolute; inset: 2px auto 2px 2px; width: 16px; border-radius: 50%; background: #fff; transition: transform .2s var(--ease); } .switch input:checked { background: var(--ink); } .switch input:checked::before { transform: translateX(12px); }
+  #start { width: 34px; height: 34px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; flex: none; transition: opacity .15s, transform .12s; } #start:disabled { opacity: .35; cursor: default; } #start:active { transform: scale(.94); }
+
+  /* The computer */
+  main { margin: 12px 12px 12px 0; border-radius: 26px; position: relative; overflow: hidden; display: grid; place-content: center; justify-items: center; gap: 22px; background: #f0a05e; }
+  .wall { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .screen { position: relative; width: min(100vw - min(420px, 100vw) - 76px, (100vh - 158px) * 16 / 9); aspect-ratio: 16 / 9; }
+  .glass { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgb(70 25 0 / .14), 0 34px 70px -22px rgb(90 30 0 / .55); }
+  iframe { width: 100%; height: 100%; border: 0; display: block; }
+  #cursor { --edge: #fff; position: absolute; left: 0; top: 0; width: 34px; height: 34px; pointer-events: none; opacity: 0; transition: left .14s var(--ease), top .14s var(--ease), opacity .25s; filter: drop-shadow(0 2px 3px rgb(0 0 0 / .3)); }
+  #cursor.on { opacity: 1; }
+  #cursor::before { content: ""; position: absolute; left: -20px; top: -20px; width: 60px; height: 60px; border-radius: 50%; background: radial-gradient(circle, rgb(74 168 255 / .6), rgb(74 168 255 / 0) 68%); }
+  #cursor svg { position: absolute; left: -6px; top: -5px; }
+  #ring { position: absolute; border-radius: 9px; pointer-events: none; box-shadow: 0 0 0 3px var(--glow), 0 0 26px 6px rgb(74 168 255 / .5); }
+  .tick { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 2.5px solid var(--glow); pointer-events: none; opacity: 0; }
+  #clock { position: relative; background: #fff; border-radius: 999px; padding: 9px 24px; font-size: 30px; line-height: 1.2; font-weight: 500; letter-spacing: -.04em; font-variant-numeric: tabular-nums; min-width: 128px; text-align: center; box-shadow: 0 12px 30px -12px rgb(90 30 0 / .5); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .in { animation: in .28s var(--ease) both; } @keyframes in { from { opacity: 0; transform: translateY(8px); } }
+    #status.busy { animation: sheen 1.4s linear infinite; } @keyframes sheen { from { background-position: 100% 0; } to { background-position: -120% 0; } }
+    #face .eye { animation: blink 4.6s infinite; } @keyframes blink { 0%, 95%, 100% { transform: none; } 97.500% { transform: scaleY(.1); } }
+    .tick { animation: tick .45s .13s ease-out; } @keyframes tick { from { transform: scale(.25); opacity: 1; } to { transform: scale(1); opacity: 0; } }
+    #ring { animation: ring 1.5s ease-in-out infinite alternate; } @keyframes ring { to { box-shadow: 0 0 0 3px var(--glow), 0 0 14px 2px rgb(74 168 255 / .35); } }
+  }
+  @media (prefers-reduced-motion: reduce) { #cursor { transition: none; } }
+  @media (max-width: 860px) { body { grid-template-columns: 1fr; height: auto; } .talk { height: auto; min-height: 62vh; } main { order: -1; margin: 10px; padding: 18px 0; gap: 14px; } .screen { width: calc(100vw - 56px); } #empty { min-height: 260px; } }
 </style>
-<aside>
-  <h1>any-action</h1>
-  <form id="form">
-    <label for="request">What should it do?</label>
-    <textarea id="request" spellcheck="false">Send 25 USDC on Base to 0x52908400098527886E0F7030069857D2E4169EE7</textarea>
-    <div class="examples"><button type="button" data-text="Send 25 USDC on Base to 0x52908400098527886E0F7030069857D2E4169EE7">Withdraw USDC</button><button type="button" data-text="Find flights from Venice to San Francisco">Find flights</button></div>
-    <label class="switch"><input type="checkbox" id="stand-in" checked /><span>Do my part on Fakex for me<small>Signs in, passes the captcha and types the codes. Switch off to do it yourself in the live view.</small></span></label>
-    <button class="main" id="start">Start</button>
-  </form>
-  <section aria-label="Progress">
-    <div id="clock">0.0 s</div>
-    <p id="status" role="status">Ready. Fakex is a pretend exchange, so no real money moves.</p>
-    <button id="stop" hidden>Stop</button>
-  </section>
-  <ol id="steps" aria-label="Actions"></ol>
-</aside>
-<main>
-  <iframe src="LIVE_VIEW" title="Live view of the browser" allow="autoplay; clipboard-read; clipboard-write"></iframe>
-  <div id="desk">
-  <section id="mail" hidden aria-label="Email from Fakex"><b id="mail-subject"></b><span id="mail-about"></span><div><strong id="mail-code"></strong></div></section>
-  <section id="slip" hidden aria-labelledby="slip-title">
-    <h2 id="slip-title"></h2>
-    <p id="slip-source"></p>
-    <dl id="slip-fields"></dl>
-    <div class="choices"><button class="main" id="yes">Approve</button><button id="no">Reject</button></div>
-  </section>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="face" viewBox="0 0 32 32"><path class="body" d="M7.600 4.900 26 13.200c2 .9 1.800 3.700-.3 4.300l-7 2-3.200 6.800c-.9 2-3.700 1.800-4.300-.3L4.900 7.700c-.6-1.900.9-3.600 2.700-2.800Z"/><ellipse class="eye" cx="11.700" cy="13.200" rx="1.350" ry="1.900"/><ellipse class="eye" cx="16.900" cy="13.700" rx="1.350" ry="1.900"/></symbol></svg>
+<section class="talk" aria-label="Conversation">
+  <header><svg class="face" width="26" height="26" aria-hidden="true"><use href="#face" /></svg><h1>any-action</h1></header>
+  <div id="thread">
+    <div id="empty">
+      <svg class="face" width="60" height="60" aria-hidden="true"><use href="#face" /></svg>
+      <h2>What should<br />I click for you?</h2>
+      <p>I’ll do it on my own computer while you watch, and ask before anything final.</p>
+      <div class="chips"><button class="pill" data-text="Send 25 USDC on Base to 0x52908400098527886E0F7030069857D2E4169EE7">Withdraw USDC</button><button class="pill" data-text="Find flights from Venice to San Francisco">Find flights</button></div>
+    </div>
+    <div id="job" hidden>
+      <p id="asked"></p>
+      <div class="reply">
+        <svg class="face" width="24" height="24" aria-hidden="true"><use href="#face" /></svg>
+        <div>
+          <details id="work" open><summary><span id="status" role="status"></span> <span class="count" id="count"></span></summary><ol id="steps" aria-label="Actions"></ol></details>
+          <section class="card" id="mail" hidden aria-label="Email from Fakex"><b id="mail-subject"></b><p id="mail-about"></p><span id="mail-code"></span></section>
+          <section class="card" id="slip" hidden aria-labelledby="slip-title">
+            <h2 id="slip-title"></h2><p id="slip-source"></p><dl id="slip-fields"></dl>
+            <div class="choices"><button class="pill dark" id="yes">Approve</button><button class="pill" id="no">Reject</button></div>
+          </section>
+          <button class="pill" id="stop" hidden>Stop</button>
+          <div id="result" role="status" hidden><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="mark" /></svg><span id="result-text"></span></div>
+        </div>
+      </div>
+    </div>
   </div>
+  <form id="form">
+    <textarea id="request" aria-label="What should any-action do?" placeholder="Ask any-action to do something…" spellcheck="false"></textarea>
+    <div class="tools">
+      <label class="switch" title="Signs in, passes the captcha and types the codes. Switch it off to do that yourself on the screen."><input type="checkbox" role="switch" id="stand-in" checked />Sign in to Fakex for me</label>
+      <button id="start" aria-label="Start"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.500 14V3M4 7.500 8.500 3 13 7.500" /></svg></button>
+    </div>
+  </form>
+</section>
+<main aria-label="any-action’s computer">
+  <svg class="wall" viewBox="0 0 1000 880" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="#ffd9ae"/><stop offset="1" stop-color="#f6a763"/></linearGradient><linearGradient id="b" x2="1" y2=".6"><stop stop-color="#f28a3f"/><stop offset="1" stop-color="#f9b87b"/></linearGradient><linearGradient id="c" x2="1" y2=".5"><stop stop-color="#d9602a"/><stop offset="1" stop-color="#f0853e"/></linearGradient><linearGradient id="d" x2="1" y2=".3"><stop stop-color="#a83e1c"/><stop offset="1" stop-color="#dc6930"/></linearGradient></defs>
+    <path fill="url(#a)" d="M0 0h1000v880H0z"/><circle cx="805" cy="150" r="118" fill="#ffeacb"/>
+    <path fill="url(#b)" d="M0 330C170 210 330 250 480 350s330 110 520-60v590H0z"/><path fill="url(#c)" d="M0 560c190-130 340-60 500 20s330 60 500-90v390H0z"/><path fill="url(#d)" d="M0 770c230-110 420-10 590 20s290-20 410-100v190H0z"/>
+  </svg>
+  <div class="screen">
+    <div class="glass"><iframe src="LIVE_VIEW" title="Live view of the browser" allow="autoplay; clipboard-read; clipboard-write"></iframe></div>
+    <div id="ring" hidden></div>
+    <div id="cursor" aria-hidden="true"><svg class="face" width="40" height="40"><use href="#face" /></svg></div>
+  </div>
+  <div id="clock">0.0 s</div>
 </main>
 <script>
   const $ = (id) => document.getElementById(id);
   const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
   const seconds = (ms, digits) => (ms / 1000).toFixed(digits) + " s";
-  const words = { planning: "Planning, and opening the page.", working: "Working.", approval: "Waiting for you. The clock is paused." };
-  let state, received = 0, shown;
+  /** Long addresses are shortened in the list of steps only. The approval always shows every character. */
+  const short = (text) => text.replace(/[A-Za-z0-9]{25,}/g, (a) => a.slice(0, 6) + "…" + a.slice(-4));
+  const BUSY = ["planning", "working", "approval", "person"];
+  const words = { planning: "Planning", working: "Working", approval: "Waiting for your yes", done: "Finished", rejected: "Stopped", failed: "Stopped" };
+  let state, received = 0, shown, job, drawn = 0, spot = 0;
+  /** Shows or hides, with the entrance played only when something really appears. */
+  const show = (id, on) => { if (on && $(id).hidden) $(id).classList.add("in"); $(id).hidden = !on; };
+
   new EventSource("/events").onmessage = (event) => {
     state = JSON.parse(event.data); received = performance.now();
-    if (state.phase !== "idle") {
-      $("status").textContent = state.phase === "rejected" ? "You rejected it. " + state.message : state.phase === "person" ? state.message : words[state.phase] ?? state.message;
-      $("status").dataset.phase = state.phase;
+    const busy = BUSY.includes(state.phase), over = ["done", "rejected", "failed"].includes(state.phase);
+    $("start").disabled = busy;
+    if (state.phase === "idle") return;
+    if (state.id !== job) { job = state.id; drawn = 0; spot = 0; $("steps").replaceChildren(); $("asked").textContent = state.request; $("work").open = true; show("empty", false); show("job", true); }
+
+    $("status").textContent = state.phase === "person" ? state.message : words[state.phase];
+    $("status").classList.toggle("busy", state.phase === "planning" || state.phase === "working");
+    $("count").textContent = over ? `after ${state.steps.length} steps` : "";
+    for (const s of state.steps.slice(drawn)) {
+      const li = el("li", ""), what = el("span", short(s.what));
+      if (s.you) { li.className = "you"; what.append(el("em", "Your part")); }
+      li.classList.add("in"); li.append(what, el("time", seconds(s.at, 2))); $("steps").append(li);
     }
-    $("start").disabled = ["planning", "working", "approval", "person"].includes(state.phase);
-    $("steps").replaceChildren(...state.steps.map((s) => { const li = el("li", ""); li.classList.toggle("you", s.you); li.append(el("time", seconds(s.at, 2)), el("span", s.what)); return li; }));
-    $("steps").lastElementChild?.scrollIntoView({ block: "nearest" });
-    $("stop").hidden = state.phase !== "person";
-    const m = state.mail;
-    $("mail").hidden = !m;
-    if (m) { $("mail-subject").textContent = m.subject; $("mail-about").textContent = m.about ?? ""; $("mail-code").textContent = m.code; }
+    if (over && $("result").dataset.for !== job) { $("work").open = state.phase !== "done"; $("result").dataset.for = job; }
+    const m = state.mail, mail = m && (m.about ? !state.approval : state.phase === "person" && /code/.test(state.message));
+    show("mail", Boolean(mail));
+    if (mail) { $("mail-subject").textContent = m.subject; $("mail-about").textContent = m.about ?? ""; $("mail-code").textContent = m.code; }
+    show("stop", state.phase === "person");
     const a = state.approval;
-    $("slip").hidden = !a;
     if (a && a.id !== shown) {
       shown = a.id;
       $("slip-title").textContent = a.control + "?";
@@ -107,14 +169,34 @@
       $("slip-fields").replaceChildren(...a.fields.map((f) => { const pair = el("div", ""); pair.append(el("dt", f.label), el("dd", f.value)); return pair; }));
       $("yes").disabled = $("no").disabled = false;
     }
+    show("slip", Boolean(a));
+    show("result", over);
+    if (over) {
+      const good = state.phase === "done";
+      $("result").dataset.phase = state.phase; $("result-text").textContent = state.message;
+      $("mark").setAttribute("d", good ? "M4 10.500 8.200 14.500 16 6" : "M5.500 5.500l9 9M14.500 5.500l-9 9"); $("mark").setAttribute("stroke", good ? "var(--go)" : "currentColor");
+    }
+
+    const c = state.cursor, pct = (n) => n * 100 + "%";
+    $("cursor").classList.toggle("on", Boolean(c) && busy);
+    if (c) { $("cursor").style.left = pct(c.x); $("cursor").style.top = pct(c.y); }
+    if (c && c.n !== spot && !c.box) { const t = el("div", ""); t.className = "tick"; t.style.left = pct(c.x); t.style.top = pct(c.y); $("cursor").before(t); setTimeout(() => t.remove(), 700); }
+    spot = c?.n ?? spot;
+    $("ring").hidden = !(c?.box && a);
+    if (c?.box) Object.assign($("ring").style, { left: pct(c.box.x), top: pct(c.box.y), width: pct(c.box.w), height: pct(c.box.h) });
+
+    if (drawn !== state.steps.length || a || over || state.phase === "person") $("thread").scrollTop = $("thread").scrollHeight;
+    drawn = state.steps.length;
   };
   const draw = () => { if (state) $("clock").textContent = seconds(state.activeMs + (state.ticking ? performance.now() - received : 0), state.ticking ? 1 : 2); requestAnimationFrame(draw); };
   draw();
   const post = async (path, body) => {
-    const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    if (!r.ok) { $("status").textContent = await r.text(); $("status").dataset.phase = "failed"; }
+    const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }), said = r.ok ? "" : await r.text();
+    $("request").setCustomValidity(path === "/run" ? said : ""); if (said) $("request").reportValidity();
+    return r.ok;
   };
-  $("form").addEventListener("submit", (e) => { e.preventDefault(); post("/run", { request: $("request").value, standIn: $("stand-in").checked }); });
+  $("form").addEventListener("submit", async (e) => { e.preventDefault(); if (await post("/run", { request: $("request").value, standIn: $("stand-in").checked })) $("request").value = ""; });
+  $("request").addEventListener("input", () => $("request").setCustomValidity(""));
   $("request").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!$("start").disabled) $("form").requestSubmit(); } });
   document.querySelectorAll("[data-text]").forEach((b) => b.addEventListener("click", () => { $("request").value = b.dataset.text; $("request").focus(); }));
   const decide = (yes) => { $("yes").disabled = $("no").disabled = true; post("/answer", { id: state.approval.id, yes }); };

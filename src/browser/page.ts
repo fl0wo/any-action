@@ -43,12 +43,16 @@ export class ApprovalVoid extends Error {}
 export class SiteNotAllowed extends Error {}
 
 /** The only place where the agent touches a page. Every rule about what it may do is enforced here. */
+/** A place on the page, in page pixels. `waiting` means the click there needs a yes first. */
+export interface Spot { x: number; y: number; rect?: { x: number; y: number; width: number; height: number }; waiting?: boolean }
+
 export class Page {
   private world?: number;
   private settling?: { node: number; kind: string; options: string };
   private stopListening: () => void;
   /** Outline each element as it is used. Drawn by Chrome over the page, so the page itself is not changed. */
-  highlight = false;
+  /** Told where the agent is about to act, so whoever is watching can be shown. Nothing is drawn on the page itself. */
+  onSpot: (spot: Spot) => void = () => {};
 
   private constructor(
     private connection: Connection,
@@ -125,7 +129,7 @@ export class Page {
       const details = await this.call<CommitDetails | null>("details", node);
       if (!details) throw new StalePage("The control disappeared before approval");
       // Point at the exact button that is waiting for a yes.
-      if (this.highlight) this.outline(details.rect ?? null);
+      if (details.rect) this.onSpot({ x: details.rect.x + details.rect.width / 2, y: details.rect.y + details.rect.height / 2, rect: details.rect, waiting: true });
       if (!(await this.approve(details))) throw new NotApproved(`Not approved: ${action.label}`);
       approved = details.digest;
     }
@@ -135,7 +139,7 @@ export class Page {
       if (approved) throw new ApprovalVoid(`The page changed after approval (${target.stale})`);
       throw new StalePage(`Target ${target.stale}`);
     }
-    if (this.highlight) this.outline(target.rect);
+    this.onSpot({ x: target.x ?? target.rect.x + target.rect.width / 2, y: target.y ?? target.rect.y + target.rect.height / 2, rect: target.rect });
     if (action.kind !== "select") {
       const at = { x: target.x, y: target.y, button: "left", clickCount: 1 };
       await Promise.all([
@@ -160,17 +164,6 @@ export class Page {
       if (approved) throw new ApprovalVoid("The page changed as the approved click reached it, so it was blocked");
       throw new NotApproved("The page tried to submit a form without approval, so it was blocked");
     }
-  }
-
-  /** Marks a place on the page for whoever is watching. The page itself can't see it. */
-  outline(rect: { x: number; y: number; width: number; height: number } | null): void {
-    if (!rect) return void this.send("Overlay.hideHighlight").catch(() => undefined);
-    const box = Object.fromEntries(Object.entries(rect).map(([k, v]) => [k, Math.round(v)]));
-    void Promise.all([
-      this.send("DOM.enable"),
-      this.send("Overlay.enable"),
-      this.send("Overlay.highlightRect", { ...box, color: { r: 255, g: 214, b: 64, a: 0.3 }, outlineColor: { r: 35, g: 64, b: 201, a: 1 } }),
-    ]).catch(() => undefined);
   }
 
   private async press(key: "Enter" | "Escape"): Promise<void> {

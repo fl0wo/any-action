@@ -35,6 +35,10 @@ const policies: Record<string, Policy> = {
 };
 
 interface State {
+  /** Changes with every request, so the page knows when to start a new conversation. */
+  id: string;
+  /** Where the agent's cursor is on the VM's screen, as fractions of its size. */
+  cursor?: { x: number; y: number; n: number; box?: { x: number; y: number; w: number; h: number } };
   phase: "idle" | "planning" | "working" | "approval" | "person" | "done" | "rejected" | "failed";
   request: string;
   steps: { at: number; what: string; you: boolean }[];
@@ -46,7 +50,7 @@ interface State {
   activeMs: number;
   ticking: boolean;
 }
-let state: State = { phase: "idle", request: "", steps: [], message: "", activeMs: 0, ticking: false };
+let state: State = { id: "", phase: "idle", request: "", steps: [], message: "", activeMs: 0, ticking: false };
 let since = 0, answer: ((yes: boolean) => void) | undefined, stop: (() => void) | undefined;
 const watchers = new Set<ServerResponse>();
 
@@ -64,8 +68,11 @@ exchange.whenMailed(({ subject, code, withdrawal: w }: Mail) =>
 const TURN = { "sign-in": "Your turn: sign in, in the live view. Any email and password will do.", captcha: "Your turn: solve the picture check in the live view.",
   code: "Your turn: type the code from the email into the live view, if the email is right." };
 
+/** The person ended the run. Not an error. */
+class Stopped extends Error {}
+
 async function perform(request: string, standingIn: boolean): Promise<void> {
-  state = { phase: "planning", request, steps: [], message: "", activeMs: 0, ticking: true };
+  state = { id: randomUUID(), phase: "planning", request, steps: [], message: "", activeMs: 0, ticking: true };
   since = performance.now();
   update({});
   let plan: Plan | undefined, page: Page | undefined, connection: Connection | undefined, approved: CommitDetails | undefined;
@@ -89,13 +96,17 @@ async function perform(request: string, standingIn: boolean): Promise<void> {
     await page?.close();
     connection ??= await connect();
     page = await Page.attach(connection, policies[site]!, approve);
-    page.highlight = true;
     if (site === "flights") await prepareFlights(page);
     else {
       // Every demo starts signed out, like a first visit.
       await page.send("Storage.clearDataForOrigin", { origin: new URL(exchangeUrl).origin, storageTypes: "all" });
       await page.goto(exchangeUrl);
     }
+    // The page doesn't fill the VM's screen: tabs and the address bar sit above it.
+    const { value: w } = (await page.send("Runtime.evaluate", { returnByValue: true, expression: "({x:screenX+(outerWidth-innerWidth)/2,y:screenY+outerHeight-innerHeight,w:screen.width,h:screen.height})" })).result;
+    let n = 0;
+    page.onSpot = ({ x, y, rect: r, waiting }) => update({ cursor: { x: (x + w.x) / w.w, y: (y + w.y) / w.h, n: ++n,
+      box: waiting && r ? { x: (r.x + w.x) / w.w, y: (r.y + w.y) / w.h, w: r.width / w.w, h: r.height / w.h } : undefined } });
     note(`Opened ${site === "flights" ? "Google Flights" : "Fakex"}`);
   };
 
@@ -103,13 +114,13 @@ async function perform(request: string, standingIn: boolean): Promise<void> {
   const person = async (kind: keyof typeof TURN) => {
     if (standingIn && plan!.site === "exchange") return note(await standIn(exchange, page!, exchangeUrl, () => approved)(kind), true);
     if (kind === "code") checkMail(exchange.outbox.at(-1), approved);
-    page!.outline(null);
+    update({ cursor: undefined });
     let stopped = false;
     stop = () => { stopped = true; };
     update({ phase: "person", ticking: false, message: TURN[kind] });
     while (!stopped && (await page!.observe()).person === kind) await new Promise((r) => setTimeout(r, 200));
     stop = undefined;
-    if (stopped) throw new Error(exchange.withdrawals.length ? "You stopped it, but Fakex had already received the withdrawal." : "You stopped it. Nothing was sent.");
+    if (stopped) throw new Stopped(exchange.withdrawals.length ? "You stopped it, but Fakex had already received the withdrawal." : "You stopped it. Nothing was sent.");
     update({ phase: "working", ticking: true, message: "" });
     note({ "sign-in": "You signed in", captcha: "You passed the captcha", code: "You entered the code" }[kind], true);
   };
@@ -146,13 +157,21 @@ async function perform(request: string, standingIn: boolean): Promise<void> {
   } catch (error) {
     if (error instanceof ApprovalVoid) update({ phase: "failed", ticking: false, message: "The page changed after you approved, so the click was blocked. Nothing was sent." });
     else if (error instanceof NotApproved) update({ phase: "rejected", ticking: false, message: exchange.withdrawals.length ? "Fakex received a withdrawal you rejected." : "Nothing was sent." });
-    else update({ phase: "failed", ticking: false, message: (error as Error).message });
+    else update({ phase: error instanceof Stopped ? "rejected" : "failed", ticking: false, message: (error as Error).message });
   } finally {
     answer = stop = undefined;
     await page?.close();
     connection?.close();
   }
 }
+
+// Have something to look at before the first request. If it fails, the first request opens Fakex anyway.
+await connect().then(async (connection) => {
+  const page = await Page.attach(connection, policies.exchange!);
+  await page.goto(exchangeUrl);
+  await page.close();
+  connection.close();
+}).catch(() => undefined);
 
 const own = [`127.0.0.1:${PORT}`, `localhost:${PORT}`];
 /** The browser in the VM can reach this computer too. It must never be able to approve its own request. */

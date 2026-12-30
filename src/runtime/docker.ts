@@ -27,7 +27,9 @@ export function dockerVm({ hosts = ["fakex.test"] }: { hosts?: string[] } = {}):
         "--security-opt", "seccomp=unconfined", "--memory", "4096m", "--tmpfs", "/dev/shm:size=1g",
         // Only this computer may reach it: whoever can open these ports controls the browser.
         "-p", "127.0.0.1:9222:9222", "-p", "127.0.0.1:8080:8080", "-p", "127.0.0.1:56000-56100:56000-56100/udp",
-        "-e", "DISPLAY_NUM=1", "-e", "WIDTH=1280", "-e", "HEIGHT=720", "-e", "NEKO_DESKTOP_SCREEN=1280x720@30", "-e", "RUN_AS_ROOT=false", "-e", "ENABLE_WEBRTC=true",
+        "-e", "DISPLAY_NUM=1", "-e", "WIDTH=1280", "-e", "HEIGHT=720", "-e", "NEKO_DESKTOP_SCREEN=1280x720@30", "-e", "RUN_AS_ROOT=false",
+        // Only hides the "Chrome for Testing" bar, which takes a tenth of the picture.
+        "-e", "CHROMIUM_FLAGS=--test-type=gpu", "-e", "ENABLE_WEBRTC=true",
         "-e", "NEKO_WEBRTC_EPR=56000-56100", "-e", "NEKO_WEBRTC_NAT1TO1=127.0.0.1", IMAGE);
       const deadline = Date.now() + 30_000;
       while (Date.now() < deadline) {
