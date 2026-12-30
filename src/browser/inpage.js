@@ -200,12 +200,15 @@ globalThis.__aa ||= (() => {
     // Clicking a field can move focus to a different one (Google Flights swaps in a second input).
     const field = document.activeElement?.getAttribute("role") === "combobox" ? document.activeElement : nodes.get(id);
     const started = performance.now(), autocomplete = kind === "fill" && field?.getAttribute("role") === "combobox";
+    // A click inside a pop-up often closes it. Until it has, the form behind still shows old values.
+    const popup = kind === "click" && nodes.get(id)?.closest('dialog,[role="dialog"],[role="listbox"],[role="menu"]');
     let frames = 0, last = null, stopped = false;
     const finish = (reason) => { if (!stopped) { stopped = true; resolve({ reason, ms: Math.round(performance.now() - started) }); } };
-    setTimeout(() => finish("cap"), autocomplete ? capMs : 50);
+    setTimeout(() => finish("cap"), autocomplete ? capMs : popup ? 300 : 50);
     const tick = () => {
       if (stopped) return;
       frames++;
+      if (popup) return !popup.isConnected || !visible(popup) || !popup.getBoundingClientRect().height ? finish("closed") : requestAnimationFrame(tick);
       if (!autocomplete) return frames >= 2 ? finish("frames") : requestAnimationFrame(tick);
       const now = optionTexts(field).join("\n");
       if (now && now !== before && now === last) return finish("suggestions");
@@ -231,11 +234,22 @@ globalThis.__aa ||= (() => {
     };
     requestAnimationFrame(tick);
   });
+  /** After Enter in a plain field, wait for the page to take the value: it reformats it, moves focus, or the cap passes. */
+  const accepted = (text, capMs) => new Promise((resolve) => {
+    const field = document.activeElement, started = performance.now();
+    const tick = () => {
+      const took = performance.now() - started;
+      if (!field?.isConnected || document.activeElement !== field || field.value !== text) return resolve({ changed: true, ms: took });
+      if (took >= capMs) return resolve({ changed: false, ms: took });
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
   const typed = (text) => {
     const e = document.activeElement;
     return editable(e) && (e.isContentEditable ? e.innerText : e.value) === text;
   };
 
   const isFresh = (marker) => read()?.marker === marker;
-  return { read, prepare, release, details, settle, focusSettled, typed, isFresh };
+  return { read, prepare, release, details, settle, focusSettled, accepted, typed, isFresh };
 })();

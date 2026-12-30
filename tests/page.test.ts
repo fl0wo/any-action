@@ -97,6 +97,15 @@ test("offers what a person can see, whatever the page claims is hidden", async (
   expect((await page.observe()).actions.some((a) => a.label === "Search")).toBe(false);
 });
 
+test("after a click inside a pop-up, waits for it to close before reading", async () => {
+  await inPage(page, `document.body.insertAdjacentHTML('beforeend','<div role="dialog" style="position:fixed;top:0;right:0;background:white"><button id="ok">OK</button></div>');
+    document.querySelector('#ok').addEventListener('click',()=>setTimeout(()=>{
+      document.querySelector('#field').value='Venice';document.querySelector('[role=dialog]').remove()},120))`);
+  const snapshot = await page.observe();
+  await page.act(find(snapshot, "OK"), snapshot);
+  expect(find(await page.observe(), "City", "fill").value).toBe("Venice");
+});
+
 test("native dropdowns pick an offered option", async () => {
   const snapshot = await page.observe();
   await page.act(find(snapshot, "Category", "select", "Design"), snapshot);

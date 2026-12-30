@@ -132,7 +132,15 @@ export class Page {
         this.send("Input.dispatchMouseEvent", { type: "mousePressed", ...at }),
         this.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...at }),
       ]);
-      if (action.kind === "fill") await this.type(text ?? "");
+      if (action.kind === "fill") {
+        await this.type(text ?? "");
+        if (!this.policy.money && action.role === "textbox") {
+          for (const key of this.policy.keysAfterTyping ?? []) {
+            await this.press(key);
+            if (key === "Enter") await this.call("accepted", text ?? "", 250);
+          }
+        }
+      }
     }
     this.settling = { node, kind: action.kind, options: target.options };
     // If the click navigated away, the watcher went with the old page and there is nothing left to release.
@@ -141,6 +149,14 @@ export class Page {
       if (approved) throw new ApprovalVoid("The page changed as the approved click reached it, so it was blocked");
       throw new NotApproved("The page tried to submit a form without approval, so it was blocked");
     }
+  }
+
+  private async press(key: "Enter" | "Escape"): Promise<void> {
+    const event = { key, code: key, windowsVirtualKeyCode: key === "Enter" ? 13 : 27 };
+    await Promise.all([
+      this.send("Input.dispatchKeyEvent", { type: "keyDown", ...event, ...(key === "Enter" ? { text: "\r" } : {}) }),
+      this.send("Input.dispatchKeyEvent", { type: "keyUp", ...event }),
+    ]);
   }
 
   /** Replace the focused field's text, and check it arrived. Retyping is safe because it replaces, never appends. */

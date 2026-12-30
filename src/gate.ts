@@ -15,6 +15,11 @@ export interface Policy {
   /** On money sites every button needs approval unless it is listed in `safeControls`. */
   money?: boolean;
   safeControls?: string[];
+  /**
+   * Keys to press after typing in a plain text field, for sites that need them to accept the value.
+   * Off by default because Enter can submit; ignored on money sites.
+   */
+  keysAfterTyping?: ("Enter" | "Escape")[];
 }
 
 const COMMIT_WORDS =
