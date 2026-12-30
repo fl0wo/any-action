@@ -65,6 +65,8 @@
   .glass { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgb(70 25 0 / .14), 0 34px 70px -22px rgb(90 30 0 / .55); }
   /* The player never draws larger than the VM's screen and pads the rest in black, so it stays at that size and is scaled. */
   iframe { width: 1280px; height: 720px; border: 0; display: block; transform-origin: 0 0; }
+  /* While the agent works, only it has a pointer here, and your mouse can't nudge the page. */
+  .glass.agent iframe { pointer-events: none; }
   #cursor { --edge: #fff; position: absolute; left: 0; top: 0; width: 34px; height: 34px; pointer-events: none; opacity: 0; transition: left .14s var(--ease), top .14s var(--ease), opacity .25s; filter: drop-shadow(0 2px 3px rgb(0 0 0 / .3)); }
   #cursor.on { opacity: 1; }
   #cursor::before { content: ""; position: absolute; left: -20px; top: -20px; width: 60px; height: 60px; border-radius: 50%; background: radial-gradient(circle, rgb(74 168 255 / .6), rgb(74 168 255 / 0) 68%); }
@@ -111,7 +113,7 @@
     </div>
   </div>
   <form id="form">
-    <textarea id="request" aria-label="What should any-action do?" placeholder="Ask any-action to do something…" spellcheck="false"></textarea>
+    <textarea id="request" aria-label="What should any-action do?" placeholder="Ask any-action to do something…" spellcheck="false" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false"></textarea>
     <div class="tools">
       <label class="switch" title="Signs in, passes the captcha and types the codes. Switch it off to do that yourself on the screen."><input type="checkbox" role="switch" id="stand-in" checked />Sign in to Fakex for me</label>
       <button id="start" aria-label="Start"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.500 14V3M4 7.500 8.500 3 13 7.500" /></svg></button>
@@ -179,6 +181,7 @@
       $("mark").setAttribute("d", good ? "M4 10.500 8.200 14.500 16 6" : "M5.500 5.500l9 9M14.500 5.500l-9 9"); $("mark").setAttribute("stroke", good ? "var(--go)" : "currentColor");
     }
 
+    document.querySelector(".glass").classList.toggle("agent", busy && state.phase !== "person");
     const c = state.cursor, pct = (n) => n * 100 + "%";
     $("cursor").classList.toggle("on", Boolean(c) && busy);
     if (c) { $("cursor").style.left = pct(c.x); $("cursor").style.top = pct(c.y); }
