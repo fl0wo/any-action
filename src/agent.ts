@@ -35,20 +35,29 @@ export async function run(page: Page, plan: Plan, pick: Picker, onStep: (step: S
     return true;
   };
 
+  // Values already typed or chosen are not offered again. A suggestion list must be answered before anything else.
+  const entered = new Set<string>();
+  let suggesting = false;
   let snapshot = await page.observe();
   while (decisions < maxDecisions) {
     const asked = performance.now();
-    const decision = await pick(snapshot, plan, history);
+    const suggestions = suggesting ? snapshot.actions.filter((a) => a.role === "option" && a.kind === "click") : [];
+    suggesting = false;
+    const decision = suggestions.length
+      ? await pick({ ...snapshot, actions: suggestions }, { ...plan, values: [] }, history)
+      : await pick(snapshot, { ...plan, values: plan.values.filter((v) => !entered.has(v.text)) }, history);
     modelMs += performance.now() - asked;
     decisions++;
     tokens += decision.tokens;
 
     let changed = false, reread = false;
     for (const { action, text } of decision.fills) {
-      changed = (await act(action, snapshot, text)) || changed;
+      const worked = await act(action, snapshot, text);
+      if (worked) entered.add(text);
+      changed ||= worked;
       snapshot = await page.observe();
       // Suggestions have just appeared, so what was decided for the rest of the page is out of date.
-      if (action.role === "combobox" && action.kind === "fill") { reread = true; break; }
+      if (action.role === "combobox" && action.kind === "fill") { reread = true; suggesting = worked; break; }
     }
     if (!reread) {
       if (decision.next === "DONE" && !changed) return end("done");

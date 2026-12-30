@@ -9,6 +9,7 @@
   },
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || true",
+    "demo": "tsx --env-file=.env web/server.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

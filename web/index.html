@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>any-action</title>
+<style>
+  :root { --desk: #dfe7ee; --paper: #f7fafc; --ink: #15233b; --soft: #52627a; --rule: #b7c5d3; --blue: #2340c9; --slip: #ffdc5e; --bad: #a3242b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--desk); color: var(--ink); font: 16px/1.45 "Avenir Next", Avenir, "Segoe UI", sans-serif; display: grid; grid-template-columns: minmax(330px, 400px) 1fr; }
+  aside { background: var(--paper); padding: 26px 26px 32px; display: flex; flex-direction: column; gap: 22px; height: 100vh; overflow-y: auto; }
+  h1 { font-size: 19px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+  label { display: block; font-weight: 600; margin-bottom: 7px; }
+  textarea { width: 100%; min-height: 104px; resize: vertical; font: inherit; color: inherit; padding: 11px 12px; border: 1.5px solid var(--rule); border-radius: 4px; background: #fff; overflow-wrap: anywhere; }
+  button { font: inherit; font-weight: 600; padding: 10px 18px; border: 1.5px solid var(--ink); border-radius: 4px; cursor: pointer; background: transparent; color: var(--ink); }
+  button.main { background: var(--ink); color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .examples { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 9px 0 14px; }
+  .examples button { border: 0; padding: 2px 0; font-weight: 500; color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+  #clock { font-size: 58px; line-height: 1; font-weight: 500; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+  #status { margin: 7px 0 0; color: var(--soft); overflow-wrap: anywhere; }
+  #status[data-phase="done"] { color: var(--ink); font-weight: 600; }
+  #status[data-phase="failed"] { color: var(--bad); font-weight: 600; }
+  ol { list-style: none; margin: 0; padding: 0; }
+  li { display: grid; grid-template-columns: 58px 1fr; padding: 6px 0; overflow-wrap: anywhere; }
+  li time { color: var(--soft); font-variant-numeric: tabular-nums; }
+  main { padding: 26px; display: flex; flex-direction: column; justify-content: center; position: relative; min-width: 0; }
+  iframe { width: 100%; aspect-ratio: 16 / 9; max-height: calc(100vh - 52px); border: 0; border-radius: 4px; background: var(--ink); }
+  #slip { position: absolute; right: 52px; bottom: 52px; width: min(430px, calc(100% - 104px)); background: var(--slip); padding: 22px 24px 24px; border-radius: 2px; box-shadow: 0 22px 44px -16px rgb(21 35 59 / .55); }
+  #slip[hidden] { display: none; }
+  #slip h2 { font-size: 22px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -.01em; }
+  #slip p { margin: 0 0 14px; font-size: 14px; overflow-wrap: anywhere; }
+  dl { margin: 0 0 20px; display: grid; grid-template-columns: 84px 1fr; }
+  dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid rgb(21 35 59 / .28); }
+  dd { font-weight: 600; overflow-wrap: anywhere; }
+  .choices { display: flex; gap: 10px; }
+  .choices .main { flex: 1; }
+  @media (prefers-reduced-motion: no-preference) { #slip { animation: place .22s ease-out; } @keyframes place { from { transform: translateY(26px) rotate(1.2deg); } } }
+  @media (max-width: 860px) { body { grid-template-columns: 1fr; } aside { height: auto; } main { padding: 14px; order: -1; } #slip { position: static; width: 100%; margin-top: 14px; } }
+</style>
+<aside>
+  <h1>any-action</h1>
+  <form id="form">
+    <label for="request">What should it do?</label>
+    <textarea id="request" spellcheck="false">Send 25 USDC on Base to 0x52908400098527886E0F7030069857D2E4169EE7</textarea>
+    <div class="examples"><button type="button" data-text="Send 25 USDC on Base to 0x52908400098527886E0F7030069857D2E4169EE7">Withdraw USDC</button><button type="button" data-text="Find flights from Venice to San Francisco">Find flights</button></div>
+    <button class="main" id="start">Start</button>
+  </form>
+  <section aria-label="Progress">
+    <div id="clock">0.0 s</div>
+    <p id="status" role="status">Ready. Fakex is a pretend exchange, so no real money moves.</p>
+  </section>
+  <ol id="steps" aria-label="Actions"></ol>
+</aside>
+<main>
+  <iframe src="LIVE_VIEW" title="Live view of the browser" allow="autoplay; clipboard-read; clipboard-write"></iframe>
+  <section id="slip" hidden aria-labelledby="slip-title">
+    <h2 id="slip-title"></h2>
+    <p id="slip-source"></p>
+    <dl id="slip-fields"></dl>
+    <div class="choices"><button class="main" id="yes">Approve</button><button id="no">Reject</button></div>
+  </section>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+  const seconds = (ms, digits) => (ms / 1000).toFixed(digits) + " s";
+  const words = { planning: "Planning, and opening the page.", working: "Working.", approval: "Waiting for you. The clock is paused." };
+  let state, received = 0, shown;
+  new EventSource("/events").onmessage = (event) => {
+    state = JSON.parse(event.data); received = performance.now();
+    if (state.phase !== "idle") {
+      $("status").textContent = state.phase === "rejected" ? "You rejected it. " + state.message : words[state.phase] ?? state.message;
+      $("status").dataset.phase = state.phase;
+    }
+    $("start").disabled = ["planning", "working", "approval"].includes(state.phase);
+    $("steps").replaceChildren(...state.steps.map((s) => { const li = el("li", ""); li.append(el("time", seconds(s.at, 2)), el("span", s.what)); return li; }));
+    const a = state.approval;
+    $("slip").hidden = !a;
+    if (a && a.id !== shown) {
+      shown = a.id;
+      $("slip-title").textContent = a.control + "?";
+      $("slip-source").textContent = "Read from " + new URL(a.url).host + " just now. This can’t be undone.";
+      $("slip-fields").replaceChildren(...a.fields.flatMap((f) => [el("dt", f.label), el("dd", f.value)]));
+      $("yes").disabled = $("no").disabled = false;
+    }
+  };
+  const draw = () => { if (state) $("clock").textContent = seconds(state.activeMs + (state.ticking ? performance.now() - received : 0), state.ticking ? 1 : 2); requestAnimationFrame(draw); };
+  draw();
+  const post = async (path, body) => {
+    const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    if (!r.ok) { $("status").textContent = await r.text(); $("status").dataset.phase = "failed"; }
+  };
+  $("form").addEventListener("submit", (e) => { e.preventDefault(); post("/run", { request: $("request").value }); });
+  $("request").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!$("start").disabled) $("form").requestSubmit(); } });
+  document.querySelectorAll("[data-text]").forEach((b) => b.addEventListener("click", () => { $("request").value = b.dataset.text; $("request").focus(); }));
+  const decide = (yes) => { $("yes").disabled = $("no").disabled = true; post("/answer", { id: state.approval.id, yes }); };
+  $("yes").addEventListener("click", () => decide(true));
+  $("no").addEventListener("click", () => decide(false));
+</script>
+</html>

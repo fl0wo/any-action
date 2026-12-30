@@ -122,7 +122,11 @@ globalThis.__aa ||= (() => {
 
   // --- approval -------------------------------------------------------------------------------
   const commitScope = (e) => e.closest('form,dialog,[role="dialog"]') || document.body;
-  const fieldsIn = (scope) => [...scope.querySelectorAll("input,textarea,select")]
+  const fieldsIn = (scope) => [...inputsIn(scope), ...summaryIn(scope)];
+  /** Label and value pairs in a summary, such as "Network: Base". */
+  const summaryIn = (scope) => [...scope.querySelectorAll("dt")].filter((e) => e.nextElementSibling?.tagName === "DD")
+    .map((e) => ({ label: e.innerText.trim(), value: e.nextElementSibling.innerText.trim() }));
+  const inputsIn = (scope) => [...scope.querySelectorAll("input,textarea,select")]
     .filter((e) => safe(e) && !["submit", "button", "reset", "image"].includes(e.type))
     .map((e) => ({
       label: name(e) || e.name || e.id,

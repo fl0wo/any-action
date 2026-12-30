@@ -43,6 +43,8 @@ export class Page {
   private world?: number;
   private settling?: { node: number; kind: string; options: string };
   private stopListening: () => void;
+  /** Outline each element as it is used. Drawn by Chrome over the page, so the page itself is not changed. */
+  highlight = false;
 
   private constructor(
     private connection: Connection,
@@ -125,6 +127,7 @@ export class Page {
       if (approved) throw new ApprovalVoid(`The page changed after approval (${target.stale})`);
       throw new StalePage(`Target ${target.stale}`);
     }
+    if (this.highlight) this.outline(target.rect);
     if (action.kind !== "select") {
       const at = { x: target.x, y: target.y, button: "left", clickCount: 1 };
       await Promise.all([
@@ -149,6 +152,15 @@ export class Page {
       if (approved) throw new ApprovalVoid("The page changed as the approved click reached it, so it was blocked");
       throw new NotApproved("The page tried to submit a form without approval, so it was blocked");
     }
+  }
+
+  private outline(rect: { x: number; y: number; width: number; height: number }): void {
+    const box = Object.fromEntries(Object.entries(rect).map(([k, v]) => [k, Math.round(v)]));
+    void Promise.all([
+      this.send("DOM.enable"),
+      this.send("Overlay.enable"),
+      this.send("Overlay.highlightRect", { ...box, color: { r: 255, g: 214, b: 64, a: 0.3 }, outlineColor: { r: 35, g: 64, b: 201, a: 1 } }),
+    ]).catch(() => undefined);
   }
 
   private async press(key: "Enter" | "Escape"): Promise<void> {
