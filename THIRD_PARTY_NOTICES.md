@@ -28,3 +28,8 @@ SOFTWARE.
 
 Fakex is set in [Figtree](https://github.com/erikdkennedy/figtree), Copyright 2022 The Figtree Project Authors, under the
 SIL Open Font License 1.1. The font comes from the `@fontsource-variable/figtree` package, which includes the licence.
+
+---
+
+The demo runs its browser in [Kernel's open-source image](https://github.com/kernel/kernel-images), under the Apache License 2.0.
+It is downloaded when the demo starts, not included here, and its live view is restyled.

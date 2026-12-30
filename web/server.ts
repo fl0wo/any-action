@@ -17,9 +17,16 @@ import { dockerVm } from "../src/runtime/docker.ts";
 
 const PORT = Number(process.env.PORT ?? 4173);
 const exchange = await startExchange(Number(process.env.FAKEX_PORT ?? 4180));
-// The pointer over the live view is any-action's own face (the same drawing as in index.html).
-const POINTER = `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 32 32"><path d="M7.6 4.9 26 13.2c2 .9 1.8 3.7-.3 4.3l-7 2-3.2 6.8c-.9 2-3.7 1.8-4.3-.3L4.9 7.7c-.6-1.900.9-3.600 2.700-2.800Z" fill="#202020" stroke="#fff" stroke-width="2.400" stroke-linejoin="round" paint-order="stroke"/><ellipse cx="11.700" cy="13.200" rx="1.350" ry="1.900" fill="#fff"/><ellipse cx="16.900" cy="13.700" rx="1.350" ry="1.900" fill="#fff"/></svg>`;
-const runtime = dockerVm({ liveViewCss: `.video .player .player-container .overlay{cursor:url("data:image/svg+xml,${encodeURIComponent(POINTER)}") 6 5,default!important}` });
+// any-action's face (the same drawing as in index.html): the pointer over the live view, and what shows while it loads.
+const FACE = `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 32 32"><path d="M7.6 4.9 26 13.2c2 .9 1.8 3.7-.3 4.3l-7 2-3.2 6.8c-.9 2-3.7 1.8-4.3-.3L4.9 7.7c-.6-1.900.9-3.600 2.700-2.800Z" fill="#202020" stroke="#fff" stroke-width="2.400" stroke-linejoin="round" paint-order="stroke"/><ellipse cx="11.700" cy="13.200" rx="1.350" ry="1.900" fill="#fff"/><ellipse cx="16.900" cy="13.700" rx="1.350" ry="1.900" fill="#fff"/></svg>`;
+const face = `url("data:image/svg+xml,${encodeURIComponent(FACE)}")`;
+const runtime = dockerVm({ liveViewCss: `.video .player .player-container .overlay{cursor:${face} 6 5,default!important}
+html,body,.connect,#neko .neko-main .video-container,.video .player,.disconnected-overlay{background:#fff!important;color:#202020!important}
+.video .player .player-container video{background:#fff ${face} center/72px no-repeat!important}
+.connect .window .loader .kernel-logo{content:${face};width:72px!important;height:72px!important}
+.connect .window .loader .loading-bar{background:#e7e7e7!important}.connect .window .loader .loading-bar-fill{background:#202020!important}` });
+// The restyled player lives in the VM, so a browser must not reuse the copy it saved from an earlier one.
+const started = Date.now();
 let vm = await runtime.start();
 const exchangeUrl = exchange.url.replace("127.0.0.1", "fakex.test");
 /** A fresh connection for each request, and a fresh VM if the old one has gone. */
@@ -186,7 +193,7 @@ const server = createServer(async (request, response) => {
   if (!trusted(request)) return reply(403, "Not allowed");
   if (request.method === "GET" && request.url === "/") {
     const html = await readFile(new URL("./index.html", import.meta.url), "utf8");
-    return response.writeHead(200, { "content-type": "text/html; charset=utf-8", "x-frame-options": "DENY" }).end(html.replace("LIVE_VIEW", `${vm.liveViewUrl!}?own-pointer`));
+    return response.writeHead(200, { "content-type": "text/html; charset=utf-8", "x-frame-options": "DENY" }).end(html.replace("LIVE_VIEW", `${vm.liveViewUrl!}?v=${started}`));
   }
   if (request.method === "GET" && request.url === "/events") {
     response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
