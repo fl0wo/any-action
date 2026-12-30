@@ -1,0 +1,7 @@
+#!/bin/sh
+# Backstop for .claude/settings.json: drop Claude attribution trailers from every commit.
+set -e
+tmp="$1.clean"
+grep -viE '^(co-authored-by:.*(claude|anthropic)|claude-session:|.*generated with \[?claude code)' "$1" > "$tmp" || true
+cat "$tmp" > "$1"
+rm -f "$tmp"
