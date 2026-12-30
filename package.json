@@ -1,0 +1,26 @@
+{
+  "name": "any-action",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Let AI agents take any action on any platform, with your approval. Uses APIs where they exist and computer use where they don't.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@typesafe-ai/sdk": "^0.7.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
