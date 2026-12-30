@@ -127,20 +127,12 @@ export class Page {
     }
     if (action.kind !== "select") {
       const at = { x: target.x, y: target.y, button: "left", clickCount: 1 };
-      const input = [
+      await Promise.all([
         this.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: target.x, y: target.y }),
         this.send("Input.dispatchMouseEvent", { type: "mousePressed", ...at }),
         this.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...at }),
-      ];
-      if (action.kind === "fill") {
-        const selectAll = { key: "a", code: "KeyA", commands: ["selectAll"] };
-        input.push(
-          this.send("Input.dispatchKeyEvent", { type: "keyDown", ...selectAll }),
-          this.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA" }),
-          this.send("Input.insertText", { text: text ?? "" }),
-        );
-      }
-      await Promise.all(input);
+      ]);
+      if (action.kind === "fill") await this.type(text ?? "");
     }
     this.settling = { node, kind: action.kind, options: target.options };
     // If the click navigated away, the watcher went with the old page and there is nothing left to release.
@@ -149,6 +141,21 @@ export class Page {
       if (approved) throw new ApprovalVoid("The page changed as the approved click reached it, so it was blocked");
       throw new NotApproved("The page tried to submit a form without approval, so it was blocked");
     }
+  }
+
+  /** Replace the focused field's text, and check it arrived. Retyping is safe because it replaces, never appends. */
+  private async type(text: string): Promise<void> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (!(await this.call<boolean>("focusSettled", 500))) throw new StalePage("No editable field took focus");
+      const selectAll = { key: "a", code: "KeyA", commands: ["selectAll"] };
+      await Promise.all([
+        this.send("Input.dispatchKeyEvent", { type: "keyDown", ...selectAll }),
+        this.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA" }),
+        this.send("Input.insertText", { text }),
+      ]);
+      if (await this.call<boolean>("typed", text)) return;
+    }
+    throw new StalePage("The field did not keep the typed text");
   }
 
   async close(): Promise<void> {

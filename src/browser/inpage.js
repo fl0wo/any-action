@@ -13,8 +13,13 @@ globalThis.__aa ||= (() => {
     return id;
   };
   const safe = (e) => !["password", "file", "hidden"].includes(e.type);
-  const visible = (e) =>
-    !e.closest('[aria-hidden="true"],[inert]') && e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+  // aria-hidden is ignored on purpose: under fast input Google Flights leaves its whole form marked hidden while it is
+  // plainly usable. What counts is what a person sees, so controls must be visible and not covered (see `reachable`).
+  const visible = (e) => e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && !e.closest("[inert]");
+  const reachable = (e, x, y) => {
+    const hit = document.elementFromPoint(x, y);
+    return e.contains(hit) || (hit?.tagName === "LABEL" && hit.control === e);
+  };
   const name = (e, seen = new Set()) => {
     if (!e || seen.has(e)) return "";
     seen.add(e);
@@ -68,6 +73,7 @@ globalThis.__aa ||= (() => {
       if (!safe(e) || !visible(e) || e.matches(":disabled") || e.closest('[aria-disabled="true"]')) continue;
       const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, kindOf = role(e);
       if (!kindOf || r.width <= 0 || r.height <= 0 || x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+      if (!reachable(e, x, y)) continue;
       if (kindOf === "gridcell" && e.querySelector('button,[role="button"]')) continue;
       const base = { node: identity(e), role: kindOf, label: (name(e) || kindOf).slice(0, 300) };
       if (submits(e)) base.submits = true;
@@ -166,8 +172,7 @@ globalThis.__aa ||= (() => {
     if (action.kind === "fill" && (e.readOnly || e.getAttribute("aria-readonly") === "true")) return { stale: "read-only" };
     const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
     if (!r.width || !r.height || x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return { stale: "off-screen" };
-    const hit = document.elementFromPoint(x, y);
-    if (!e.contains(hit) && !(hit?.tagName === "LABEL" && hit.control === e)) return { stale: "covered" };
+    if (!reachable(e, x, y)) return { stale: "covered" };
     if (action.kind === "select") {
       const option = [...e.options].find((o) => o.value === action.option && !o.disabled && !o.closest("optgroup[disabled]"));
       if (!option) return { stale: "option gone" };
@@ -192,8 +197,9 @@ globalThis.__aa ||= (() => {
   };
   /** After typing into an autocomplete, wait for *new* suggestions. Otherwise give the page two frames. */
   const settle = (id, kind, before, capMs) => new Promise((resolve) => {
-    const field = nodes.get(id), started = performance.now();
-    const autocomplete = kind === "fill" && field?.getAttribute("role") === "combobox";
+    // Clicking a field can move focus to a different one (Google Flights swaps in a second input).
+    const field = document.activeElement?.getAttribute("role") === "combobox" ? document.activeElement : nodes.get(id);
+    const started = performance.now(), autocomplete = kind === "fill" && field?.getAttribute("role") === "combobox";
     let frames = 0, last = null, stopped = false;
     const finish = (reason) => { if (!stopped) { stopped = true; resolve({ reason, ms: Math.round(performance.now() - started) }); } };
     setTimeout(() => finish("cap"), autocomplete ? capMs : 50);
@@ -209,6 +215,27 @@ globalThis.__aa ||= (() => {
     requestAnimationFrame(tick);
   });
 
+  const editable = (e) => Boolean(e) && !e.readOnly && !e.matches(":disabled") && safe(e) &&
+    (["INPUT", "TEXTAREA"].includes(e.tagName) || e.isContentEditable);
+  /** A click can hand focus to another field a moment later. Resolve once the same editable field holds it for two frames. */
+  const focusSettled = (capMs) => new Promise((resolve) => {
+    let last = null, stopped = false;
+    const finish = (ok) => { if (!stopped) { stopped = true; resolve(ok); } };
+    setTimeout(() => finish(false), capMs);
+    const tick = () => {
+      if (stopped) return;
+      const now = document.activeElement;
+      if (now === last && editable(now)) return finish(true);
+      last = now;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  const typed = (text) => {
+    const e = document.activeElement;
+    return editable(e) && (e.isContentEditable ? e.innerText : e.value) === text;
+  };
+
   const isFresh = (marker) => read()?.marker === marker;
-  return { read, prepare, release, details, settle, isFresh };
+  return { read, prepare, release, details, settle, focusSettled, typed, isFresh };
 })();

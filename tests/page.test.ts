@@ -73,6 +73,14 @@ test("typing replaces the old value", async () => {
   expect(await inPage(page, "document.querySelector('#field').value")).toBe("Venice");
 });
 
+test("types into the field that ends up focused, not the one that was clicked", async () => {
+  await inPage(page, `document.querySelector('#field').addEventListener('focus',()=>requestAnimationFrame(()=>{
+    const e=document.createElement('input');e.id='swapped';e.value='Zurich';document.querySelector('form').append(e);e.focus()}),{once:true})`);
+  const snapshot = await page.observe();
+  await page.act(find(snapshot, "City", "fill"), snapshot, "Venice");
+  expect(await inPage(page, "[document.querySelector('#field').value,document.querySelector('#swapped').value]")).toEqual(["Zurich", "Venice"]);
+});
+
 test("waits for new suggestions instead of reading the old ones", async () => {
   await inPage(page, `document.querySelector('#query').addEventListener('input',()=>setTimeout(()=>{
     document.querySelector('#suggestions').innerHTML='<div role=option>Venice, Italy</div>'},150))`);
@@ -80,6 +88,13 @@ test("waits for new suggestions instead of reading the old ones", async () => {
   await page.act(find(snapshot, "Search", "fill"), snapshot, "Venice");
   const after = await page.observe();
   expect(after.actions.filter((a) => a.role === "option").map((a) => a.label)).toEqual(["Venice, Italy"]);
+});
+
+test("offers what a person can see, whatever the page claims is hidden", async () => {
+  await inPage(page, "document.querySelector('form').setAttribute('aria-hidden','true')");
+  expect((await page.observe()).actions.some((a) => a.label === "Search")).toBe(true);
+  await inPage(page, "const c=document.createElement('div');c.style.cssText='position:fixed;inset:0;z-index:9;background:white';document.body.append(c)");
+  expect((await page.observe()).actions.some((a) => a.label === "Search")).toBe(false);
 });
 
 test("native dropdowns pick an offered option", async () => {
