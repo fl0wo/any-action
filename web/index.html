@@ -7,10 +7,10 @@
   :root { --desk: #dfe7ee; --paper: #f7fafc; --ink: #15233b; --soft: #52627a; --rule: #b7c5d3; --blue: #2340c9; --slip: #ffdc5e; --bad: #a3242b; }
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; background: var(--desk); color: var(--ink); font: 16px/1.45 "Avenir Next", Avenir, "Segoe UI", sans-serif; display: grid; grid-template-columns: minmax(330px, 400px) 1fr; }
-  aside { background: var(--paper); padding: 26px 26px 32px; display: flex; flex-direction: column; gap: 22px; height: 100vh; overflow-y: auto; }
+  aside { background: var(--paper); padding: 26px 26px 32px; display: flex; flex-direction: column; gap: 20px; height: 100vh; overflow: hidden; }
   h1 { font-size: 19px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
   label { display: block; font-weight: 600; margin-bottom: 7px; }
-  textarea { width: 100%; min-height: 104px; resize: vertical; font: inherit; color: inherit; padding: 11px 12px; border: 1.5px solid var(--rule); border-radius: 4px; background: #fff; overflow-wrap: anywhere; }
+  textarea { width: 100%; min-height: 92px; resize: vertical; font: inherit; color: inherit; padding: 11px 12px; border: 1.5px solid var(--rule); border-radius: 4px; background: #fff; overflow-wrap: anywhere; }
   button { font: inherit; font-weight: 600; padding: 10px 18px; border: 1.5px solid var(--ink); border-radius: 4px; cursor: pointer; background: transparent; color: var(--ink); }
   button.main { background: var(--ink); color: #fff; }
   button:disabled { opacity: .45; cursor: default; }
@@ -21,22 +21,35 @@
   #status { margin: 7px 0 0; color: var(--soft); overflow-wrap: anywhere; }
   #status[data-phase="done"] { color: var(--ink); font-weight: 600; }
   #status[data-phase="failed"] { color: var(--bad); font-weight: 600; }
-  ol { list-style: none; margin: 0; padding: 0; }
-  li { display: grid; grid-template-columns: 58px 1fr; padding: 6px 0; overflow-wrap: anywhere; }
+  .switch { display: grid; grid-template-columns: 20px 1fr; gap: 9px; font-weight: 500; margin: 0 0 14px; cursor: pointer; }
+  .switch input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--ink); }
+  .switch small { display: block; color: var(--soft); font-size: 14px; }
+  #desk { display: flex; gap: 18px; align-items: flex-start; flex: none; }
+  #mail { flex: 0 0 236px; background: #fff; padding: 16px 18px; border-radius: 2px; overflow-wrap: anywhere; font-size: 14px; }
+  #mail[hidden] { display: none; }
+  #mail b { display: block; } #mail strong { font-size: 21px; letter-spacing: .1em; font-variant-numeric: tabular-nums; }
+  #status[data-phase="person"], #status[data-phase="approval"] { color: var(--ink); font-weight: 600; }
+  /* The list scrolls by itself, so the clock never leaves the screen. */
+  ol { list-style: none; margin: 0; padding: 0; flex: 1 1 0; min-height: 90px; overflow-y: auto; }
+  li { display: grid; grid-template-columns: 58px 1fr; padding: 3px 0; font-size: 15px; overflow-wrap: anywhere; }
+  li.you span { font-weight: 600; } li.you span::before { content: ""; display: inline-block; width: 9px; height: 9px; background: var(--slip); outline: 1.5px solid var(--ink); margin-right: 8px; }
   li time { color: var(--soft); font-variant-numeric: tabular-nums; }
-  main { padding: 26px; display: flex; flex-direction: column; justify-content: center; position: relative; min-width: 0; }
-  iframe { width: 100%; aspect-ratio: 16 / 9; max-height: calc(100vh - 52px); border: 0; border-radius: 4px; background: var(--ink); }
-  #slip { position: absolute; right: 52px; bottom: 52px; width: min(430px, calc(100% - 104px)); background: var(--slip); padding: 22px 24px 24px; border-radius: 2px; box-shadow: 0 22px 44px -16px rgb(21 35 59 / .55); }
+  /* The live view stays on top; whatever needs you lies under it, so nothing covers what you are asked about. */
+  main { padding: 26px; display: flex; flex-direction: column; gap: 18px; min-width: 0; height: 100vh; }
+  iframe { width: 100%; aspect-ratio: 16 / 9; flex: 0 1 auto; min-height: 220px; border: 0; border-radius: 4px; background: var(--ink); }
+  #slip { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 132px; column-gap: 24px; background: var(--slip); padding: 16px 20px 18px; border-radius: 2px; box-shadow: 0 16px 30px -16px rgb(21 35 59 / .5); }
   #slip[hidden] { display: none; }
   #slip h2 { font-size: 22px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -.01em; }
-  #slip p { margin: 0 0 14px; font-size: 14px; overflow-wrap: anywhere; }
-  dl { margin: 0 0 20px; display: grid; grid-template-columns: 84px 1fr; }
-  dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid rgb(21 35 59 / .28); }
+  #slip p { margin: 0 0 10px; font-size: 14px; overflow-wrap: anywhere; }
+  dl { margin: 0; display: flex; flex-wrap: wrap; gap: 8px 30px; }
+  dt, dd { margin: 0; }
+  dt { font-size: 14px; }
   dd { font-weight: 600; overflow-wrap: anywhere; }
-  .choices { display: flex; gap: 10px; }
-  .choices .main { flex: 1; }
-  @media (prefers-reduced-motion: no-preference) { #slip { animation: place .22s ease-out; } @keyframes place { from { transform: translateY(26px) rotate(1.2deg); } } }
-  @media (max-width: 860px) { body { grid-template-columns: 1fr; } aside { height: auto; } main { padding: 14px; order: -1; } #slip { position: static; width: 100%; margin-top: 14px; } }
+  .choices { grid-column: 2; grid-row: 1 / span 3; display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+  #stop { margin-top: 12px; }
+  #stop[hidden] { display: none; }
+  @media (prefers-reduced-motion: no-preference) { #slip { animation: place .22s ease-out; } @keyframes place { from { transform: translateY(20px) rotate(.8deg); } } }
+  @media (max-width: 860px) { body { grid-template-columns: 1fr; } aside { height: auto; } ol { flex: none; } main { padding: 14px; order: -1; height: auto; } #desk { flex-direction: column; align-items: stretch; } #slip { grid-template-columns: 1fr; } #mail { flex: none; } .choices { grid-column: 1; grid-row: auto; margin-top: 14px; } }
 </style>
 <aside>
   <h1>any-action</h1>
@@ -44,22 +57,27 @@
     <label for="request">What should it do?</label>
     <textarea id="request" spellcheck="false">Send 25 USDC on Base to 0x52908400098527886E0F7030069857D2E4169EE7</textarea>
     <div class="examples"><button type="button" data-text="Send 25 USDC on Base to 0x52908400098527886E0F7030069857D2E4169EE7">Withdraw USDC</button><button type="button" data-text="Find flights from Venice to San Francisco">Find flights</button></div>
+    <label class="switch"><input type="checkbox" id="stand-in" checked /><span>Do my part on Fakex for me<small>Signs in, passes the captcha and types the codes. Switch off to do it yourself in the live view.</small></span></label>
     <button class="main" id="start">Start</button>
   </form>
   <section aria-label="Progress">
     <div id="clock">0.0 s</div>
     <p id="status" role="status">Ready. Fakex is a pretend exchange, so no real money moves.</p>
+    <button id="stop" hidden>Stop</button>
   </section>
   <ol id="steps" aria-label="Actions"></ol>
 </aside>
 <main>
   <iframe src="LIVE_VIEW" title="Live view of the browser" allow="autoplay; clipboard-read; clipboard-write"></iframe>
+  <div id="desk">
+  <section id="mail" hidden aria-label="Email from Fakex"><b id="mail-subject"></b><span id="mail-about"></span><div><strong id="mail-code"></strong></div></section>
   <section id="slip" hidden aria-labelledby="slip-title">
     <h2 id="slip-title"></h2>
     <p id="slip-source"></p>
     <dl id="slip-fields"></dl>
     <div class="choices"><button class="main" id="yes">Approve</button><button id="no">Reject</button></div>
   </section>
+  </div>
 </main>
 <script>
   const $ = (id) => document.getElementById(id);
@@ -70,18 +88,23 @@
   new EventSource("/events").onmessage = (event) => {
     state = JSON.parse(event.data); received = performance.now();
     if (state.phase !== "idle") {
-      $("status").textContent = state.phase === "rejected" ? "You rejected it. " + state.message : words[state.phase] ?? state.message;
+      $("status").textContent = state.phase === "rejected" ? "You rejected it. " + state.message : state.phase === "person" ? state.message : words[state.phase] ?? state.message;
       $("status").dataset.phase = state.phase;
     }
-    $("start").disabled = ["planning", "working", "approval"].includes(state.phase);
-    $("steps").replaceChildren(...state.steps.map((s) => { const li = el("li", ""); li.append(el("time", seconds(s.at, 2)), el("span", s.what)); return li; }));
+    $("start").disabled = ["planning", "working", "approval", "person"].includes(state.phase);
+    $("steps").replaceChildren(...state.steps.map((s) => { const li = el("li", ""); li.classList.toggle("you", s.you); li.append(el("time", seconds(s.at, 2)), el("span", s.what)); return li; }));
+    $("steps").lastElementChild?.scrollIntoView({ block: "nearest" });
+    $("stop").hidden = state.phase !== "person";
+    const m = state.mail;
+    $("mail").hidden = !m;
+    if (m) { $("mail-subject").textContent = m.subject; $("mail-about").textContent = m.about ?? ""; $("mail-code").textContent = m.code; }
     const a = state.approval;
     $("slip").hidden = !a;
     if (a && a.id !== shown) {
       shown = a.id;
       $("slip-title").textContent = a.control + "?";
       $("slip-source").textContent = "Read from " + new URL(a.url).host + " just now. This can’t be undone.";
-      $("slip-fields").replaceChildren(...a.fields.flatMap((f) => [el("dt", f.label), el("dd", f.value)]));
+      $("slip-fields").replaceChildren(...a.fields.map((f) => { const pair = el("div", ""); pair.append(el("dt", f.label), el("dd", f.value)); return pair; }));
       $("yes").disabled = $("no").disabled = false;
     }
   };
@@ -91,10 +114,11 @@
     const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     if (!r.ok) { $("status").textContent = await r.text(); $("status").dataset.phase = "failed"; }
   };
-  $("form").addEventListener("submit", (e) => { e.preventDefault(); post("/run", { request: $("request").value }); });
+  $("form").addEventListener("submit", (e) => { e.preventDefault(); post("/run", { request: $("request").value, standIn: $("stand-in").checked }); });
   $("request").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!$("start").disabled) $("form").requestSubmit(); } });
   document.querySelectorAll("[data-text]").forEach((b) => b.addEventListener("click", () => { $("request").value = b.dataset.text; $("request").focus(); }));
   const decide = (yes) => { $("yes").disabled = $("no").disabled = true; post("/answer", { id: state.approval.id, yes }); };
+  $("stop").addEventListener("click", () => post("/stop", {}));
   $("yes").addEventListener("click", () => decide(true));
   $("no").addEventListener("click", () => decide(false));
 </script>

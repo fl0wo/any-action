@@ -24,6 +24,10 @@ export interface Snapshot {
   title: string;
   text: string;
   actions: Action[];
+  /** Buttons that are visible but switched off, often because a form is not filled in yet. */
+  disabled: Action[];
+  /** Something here is for a person only: signing in, proving they are human, or entering a one-time code. */
+  person: "sign-in" | "captcha" | "code" | null;
   guards: Record<string, string>;
   omitted: number;
   pageKey: string;
@@ -91,6 +95,8 @@ export class Page {
       this.settling = undefined;
       await this.call("settle", node, kind, options, suggestionCapMs).catch(() => undefined);
     }
+    // Pages that say they are loading are worth waiting for; asking a model to look at a spinner is not.
+    await this.call("idle", 3000).catch(() => undefined);
     const deadline = Date.now() + 10_000;
     while (Date.now() < deadline) {
       const snapshot = await this.call<Snapshot | null>("read").catch((error) => {
@@ -115,9 +121,11 @@ export class Page {
     }
     const node = action.node!;
     let approved: string | undefined;
-    if (needsApproval(action, this.policy)) {
+    if (needsApproval(action, this.policy, snapshot.url)) {
       const details = await this.call<CommitDetails | null>("details", node);
       if (!details) throw new StalePage("The control disappeared before approval");
+      // Point at the exact button that is waiting for a yes.
+      if (this.highlight) this.outline(details.rect ?? null);
       if (!(await this.approve(details))) throw new NotApproved(`Not approved: ${action.label}`);
       approved = details.digest;
     }
@@ -154,7 +162,9 @@ export class Page {
     }
   }
 
-  private outline(rect: { x: number; y: number; width: number; height: number }): void {
+  /** Marks a place on the page for whoever is watching. The page itself can't see it. */
+  outline(rect: { x: number; y: number; width: number; height: number } | null): void {
+    if (!rect) return void this.send("Overlay.hideHighlight").catch(() => undefined);
     const box = Object.fromEntries(Object.entries(rect).map(([k, v]) => [k, Math.round(v)]));
     void Promise.all([
       this.send("DOM.enable"),

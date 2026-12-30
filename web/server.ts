@@ -5,19 +5,20 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { checkFlights } from "../demos/flights/check.ts";
 import { FLIGHTS_URL, flightsPolicy } from "../demos/flights/policy.ts";
 import { prepareFlights } from "../demos/flights/prepare.ts";
-import { exchangePolicy, startExchange } from "../demos/exchange/server.ts";
+import { exchangePolicy, exchangeSite, startExchange, type Mail } from "../demos/exchange/server.ts";
+import { checkMail, standIn } from "../demos/exchange/stand-in.ts";
 import { run } from "../src/agent.ts";
 import { jevPicker, type Picker } from "../src/brain/pick.ts";
-import { makePlan, notShown, type Plan, type Site } from "../src/brain/plan.ts";
+import { notShown, planTask, type Plan, type Site } from "../src/brain/plan.ts";
 import { Connection } from "../src/browser/cdp.ts";
 import { ApprovalVoid, NotApproved, Page } from "../src/browser/page.ts";
 import type { CommitDetails, Policy } from "../src/gate.ts";
 import { dockerVm } from "../src/runtime/docker.ts";
 
 const PORT = Number(process.env.PORT ?? 4173);
-const exchange = await startExchange();
+const exchange = await startExchange(Number(process.env.FAKEX_PORT ?? 4180));
 let vm = await dockerVm().start();
-const exchangeUrl = exchange.url.replace("127.0.0.1", "host.docker.internal");
+const exchangeUrl = exchange.url.replace("127.0.0.1", "fakex.test");
 /** A fresh connection for each request, and a fresh VM if the old one has gone. */
 const connect = () => Connection.open(vm.cdpUrl).catch(async () => {
   vm = await dockerVm().start();
@@ -25,18 +26,20 @@ const connect = () => Connection.open(vm.cdpUrl).catch(async () => {
 });
 
 const sites: Site[] = [
-  { id: "exchange", url: exchangeUrl, description: "Fakex, a crypto exchange. Withdraw BTC, ETH or USDC over Ethereum, Base or Solana to an address. Asset, network, address and amount are all required." },
+  exchangeSite(exchangeUrl),
   { id: "flights", url: FLIGHTS_URL, description: "Search flights. Defaults: one way, one adult, economy, departing 42 days from today. Values needed: origin, destination, departure date, ticket type." },
 ];
 const policies: Record<string, Policy> = {
-  exchange: { ...exchangePolicy, allowedHosts: ["host.docker.internal"] },
+  exchange: { ...exchangePolicy, allowedHosts: ["fakex.test"] },
   flights: flightsPolicy,
 };
 
 interface State {
-  phase: "idle" | "planning" | "working" | "approval" | "done" | "rejected" | "failed";
+  phase: "idle" | "planning" | "working" | "approval" | "person" | "done" | "rejected" | "failed";
   request: string;
-  steps: { at: number; what: string }[];
+  steps: { at: number; what: string; you: boolean }[];
+  /** The last email from Fakex. It comes from the exchange itself, so it can be checked against the page. */
+  mail?: { subject: string; code: string; about?: string };
   approval?: { id: string; url: string; control: string; fields: CommitDetails["fields"] };
   message: string;
   /** Time the agent has spent, without the time a person takes to decide. */
@@ -44,7 +47,7 @@ interface State {
   ticking: boolean;
 }
 let state: State = { phase: "idle", request: "", steps: [], message: "", activeMs: 0, ticking: false };
-let since = 0, answer: ((yes: boolean) => void) | undefined;
+let since = 0, answer: ((yes: boolean) => void) | undefined, stop: (() => void) | undefined;
 const watchers = new Set<ServerResponse>();
 
 const active = () => state.activeMs + (state.ticking ? performance.now() - since : 0);
@@ -54,14 +57,19 @@ function update(change: Partial<State>): void {
   since = performance.now();
   for (const w of watchers) w.write(`data: ${JSON.stringify(state)}\n\n`);
 }
-const note = (what: string) => update({ steps: [...state.steps, { at: Math.round(active()), what }] });
+const note = (what: string, you = false) => update({ steps: [...state.steps, { at: Math.round(active()), what, you }] });
+exchange.whenMailed(({ subject, code, withdrawal: w }: Mail) =>
+  update({ mail: { subject, code, about: w && `${w.amount} ${w.asset} on ${w.network} to ${w.address}` } }));
 
-async function perform(request: string): Promise<void> {
+const TURN = { "sign-in": "Your turn: sign in, in the live view. Any email and password will do.", captcha: "Your turn: solve the picture check in the live view.",
+  code: "Your turn: type the code from the email into the live view, if the email is right." };
+
+async function perform(request: string, standingIn: boolean): Promise<void> {
   state = { phase: "planning", request, steps: [], message: "", activeMs: 0, ticking: true };
   since = performance.now();
   update({});
   let plan: Plan | undefined, page: Page | undefined, connection: Connection | undefined, approved: CommitDetails | undefined;
-  exchange.withdrawals.length = 0;
+  exchange.reset();
 
   const approve = async (details: CommitDetails): Promise<boolean> => {
     const missing = notShown(plan!, [details.text, ...details.fields.map((f) => f.value)].join("\n"));
@@ -73,7 +81,7 @@ async function perform(request: string): Promise<void> {
     });
     answer = undefined;
     update({ phase: "working", ticking: true, approval: undefined });
-    note(yes ? "You approved" : "You rejected");
+    note(yes ? "You approved it" : "You rejected it", true);
     if (yes) approved = details;
     return yes;
   };
@@ -83,18 +91,37 @@ async function perform(request: string): Promise<void> {
     page = await Page.attach(connection, policies[site]!, approve);
     page.highlight = true;
     if (site === "flights") await prepareFlights(page);
-    else await page.goto(exchangeUrl);
+    else {
+      // Every demo starts signed out, like a first visit.
+      await page.send("Storage.clearDataForOrigin", { origin: new URL(exchangeUrl).origin, storageTypes: "all" });
+      await page.goto(exchangeUrl);
+    }
     note(`Opened ${site === "flights" ? "Google Flights" : "Fakex"}`);
   };
 
+  /** Passwords, captchas and codes are the person's to give. The agent waits, and no model sees any of them. */
+  const person = async (kind: keyof typeof TURN) => {
+    if (standingIn && plan!.site === "exchange") return note(await standIn(exchange, page!, exchangeUrl, () => approved)(kind), true);
+    if (kind === "code") checkMail(exchange.outbox.at(-1), approved);
+    page!.outline(null);
+    let stopped = false;
+    stop = () => { stopped = true; };
+    update({ phase: "person", ticking: false, message: TURN[kind] });
+    while (!stopped && (await page!.observe()).person === kind) await new Promise((r) => setTimeout(r, 200));
+    stop = undefined;
+    if (stopped) throw new Error(exchange.withdrawals.length ? "You stopped it, but Fakex had already received the withdrawal." : "You stopped it. Nothing was sent.");
+    update({ phase: "working", ticking: true, message: "" });
+    note({ "sign-in": "You signed in", captcha: "You passed the captcha", code: "You entered the code" }[kind], true);
+  };
+
   try {
-    // Opening a page is harmless, so start on the likely one while Claude is still planning.
+    // Opening a page is harmless, so start on the likely one even if Claude still has to plan.
     const guess = /\b(fly|flights?)\b/i.test(request) ? "flights" : "exchange";
-    const [planned] = await Promise.all([makePlan(request, sites, new Date().toLocaleDateString("sv-SE")), open(guess)]);
+    const [planned] = await Promise.all([planTask(request, sites, new Date().toLocaleDateString("sv-SE")), open(guess)]);
     plan = planned.plan;
     if (plan.missing.length) return update({ phase: "failed", ticking: false, message: `Add this to your request: ${plan.missing.join(", ")}.` });
     if (!policies[plan.site]) return update({ phase: "failed", ticking: false, message: "This demo can only withdraw from Fakex or search Google Flights." });
-    note("Planned the task");
+    note(`Planned by ${planned.by}`);
     update({ phase: "working" });
     if (plan.site !== guess) await open(plan.site);
 
@@ -102,14 +129,14 @@ async function perform(request: string): Promise<void> {
       if (/something went wrong/i.test(snapshot.text)) throw new Error("Google answered with an error instead of flights. Try again later.");
       return jevPicker(snapshot, ...rest);
     };
-    const outcome = await run(page!, plan, plan.site === "flights" ? pick : jevPicker, (step) => note(step.what));
+    const outcome = await run(page!, plan, plan.site === "flights" ? pick : jevPicker, { onStep: (step) => note(step.what), person });
     update({ ticking: false });
     // The agent's own "done" is not evidence, so ask the exchange, or read the results separately.
     if (plan.site === "exchange") {
       const got = exchange.withdrawals[0];
       const shown = (label: string) => approved?.fields.find((f) => f.label === label)?.value;
-      if (exchange.withdrawals.length === 1 && got && got.asset === shown("Asset") && got.network === shown("Network") && got.address === shown("To") && got.amount === shown("Amount"))
-        return update({ phase: "done", message: `Fakex received exactly what you approved: ${got.amount} on ${got.network}.` });
+      if (exchange.withdrawals.length === 1 && got && got.asset === shown("Asset") && got.network === shown("Network") && got.address === shown("To") && `${got.amount} ${got.asset}` === shown("Amount"))
+        return update({ phase: "done", message: `Fakex received exactly what you approved: ${got.amount} ${got.asset} on ${got.network}.` });
       return update({ phase: "failed", message: exchange.withdrawals.length ? "Fakex received something other than what you approved." : `The agent ${outcome.status === "done" ? "finished" : "got stuck"}, but Fakex received nothing.` });
     }
     const codes = plan.values.map((v) => v.text).filter((t) => /^[A-Z]{3}$/.test(t));
@@ -121,7 +148,7 @@ async function perform(request: string): Promise<void> {
     else if (error instanceof NotApproved) update({ phase: "rejected", ticking: false, message: exchange.withdrawals.length ? "Fakex received a withdrawal you rejected." : "Nothing was sent." });
     else update({ phase: "failed", ticking: false, message: (error as Error).message });
   } finally {
-    answer = undefined;
+    answer = stop = undefined;
     await page?.close();
     connection?.close();
   }
@@ -150,9 +177,14 @@ const server = createServer(async (request, response) => {
   for await (const chunk of request) if ((raw += chunk).length > 5000) return reply(413, "Too long");
   try { body = JSON.parse(raw); } catch { return reply(400, "Not JSON"); }
   if (request.url === "/run") {
-    if (["planning", "working", "approval"].includes(state.phase)) return reply(409, "Still working on the last request");
+    if (["planning", "working", "approval", "person"].includes(state.phase)) return reply(409, "Still working on the last request");
     if (typeof body.request !== "string" || !body.request.trim()) return reply(400, "Type a request first");
-    void perform(body.request.trim());
+    void perform(body.request.trim(), body.standIn !== false);
+    return reply(202);
+  }
+  if (request.url === "/stop") {
+    if (!stop) return reply(409, "Nothing to stop");
+    stop();
     return reply(202);
   }
   if (request.url === "/answer") {

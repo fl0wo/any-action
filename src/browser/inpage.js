@@ -12,7 +12,9 @@ globalThis.__aa ||= (() => {
     nodes.set(id, e);
     return id;
   };
-  const safe = (e) => !["password", "file", "hidden"].includes(e.type);
+  // Only a person may fill these in. Their values are never read, and the agent is never offered them.
+  const safe = (e) => !["password", "file", "hidden"].includes(e.type) &&
+    !/(^|\s)(one-time-code|username|current-password|new-password)(\s|$)/.test(e.getAttribute("autocomplete") || "");
   // aria-hidden is ignored on purpose: under fast input Google Flights leaves its whole form marked hidden while it is
   // plainly usable. What counts is what a person sees, so controls must be visible and not covered (see `reachable`).
   const visible = (e) => e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && !e.closest("[inert]");
@@ -63,25 +65,53 @@ globalThis.__aa ||= (() => {
       e.readOnly ?? null, e.matches(":disabled"), ...["disabled", "expanded", "checked", "selected"].map((k) => e.getAttribute("aria-" + k)),
       e.getAttribute("href"), scope?.innerText?.slice(0, 6000) || ""]);
   };
+  const onScreen = (e) => {
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && visible(e);
+  };
+  const shows = (selector) => [...document.querySelectorAll(selector)].some((e) => onScreen(e) && !e.closest(".grecaptcha-badge"));
+  const person = () =>
+    shows('[data-sitekey],[id*="captcha" i],[class*="captcha" i],iframe[src*="captcha" i],iframe[title*="captcha" i]') ? "captcha" :
+    shows('input[autocomplete~="one-time-code"]') ? "code" :
+    shows('input[type="password"]') ? "sign-in" : null;
+  /** Resolves once nothing on screen says it is loading. */
+  const idle = (capMs) => new Promise((resolve) => {
+    const started = performance.now();
+    // The page itself may be loading while it is still empty, so its size says nothing.
+    const loading = () => document.body?.getAttribute("aria-busy") === "true" || shows('[aria-busy="true"]');
+    const tick = () => !loading() || performance.now() - started > capMs ? resolve() : requestAnimationFrame(tick);
+    tick();
+  });
   const submits = (e) => Boolean(e.form) && ["submit", "image"].includes(e.type);
+
+  const firstText = (e) => {
+    const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) if (node.textContent.trim()) return node.textContent.trim();
+    return "";
+  };
 
   const read = () => {
     if (!document.body) return null;
     for (const [id, e] of nodes) if (!e.isConnected) nodes.delete(id);
-    const actions = [];
+    const actions = [], disabled = [];
     for (const e of document.querySelectorAll(selector)) {
-      if (!safe(e) || !visible(e) || e.matches(":disabled") || e.closest('[aria-disabled="true"]')) continue;
+      const off = e.matches(":disabled") || Boolean(e.closest('[aria-disabled="true"]'));
+      if (!safe(e) || !visible(e) || (off && (role(e) !== "button" || disabled.length >= 20))) continue;
       const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, kindOf = role(e);
       if (!kindOf || r.width <= 0 || r.height <= 0 || x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
       if (!reachable(e, x, y)) continue;
       if (kindOf === "gridcell" && e.querySelector('button,[role="button"]')) continue;
       const base = { node: identity(e), role: kindOf, label: (name(e) || kindOf).slice(0, 300) };
       if (submits(e)) base.submits = true;
+      if (off) { disabled.push({ ...base, kind: "click" }); continue; }
       for (const key of ["checked", "selected", "expanded"]) {
         const value = e.getAttribute("aria-" + key);
         if (value !== null) base[key] = value;
       }
       if (["checkbox", "radio"].includes(e.type)) base.checked = String(e.checked);
+      // The option's own name, apart from details such as its fee: "Base", not "Base Fee 0.05 USDC".
+      if (kindOf === "radio") base.optionLabel = firstText(e.labels?.[0] || e) || base.label;
       if (e.tagName === "SELECT") {
         for (const o of e.options) if (!o.selected && !o.disabled && !o.closest("optgroup[disabled]"))
           actions.push({ ...base, kind: "select", option: o.value, value: [...e.selectedOptions].map((s) => s.label).join(", "),
@@ -116,7 +146,7 @@ globalThis.__aa ||= (() => {
     if (scrollY + innerHeight < height - 2) actions.push({ kind: "scroll", label: "Scroll down", delta: 560 });
     if (scrollY > 0) actions.push({ kind: "scroll", label: "Scroll up", delta: -560 });
     const text = words.join("\n").slice(0, 6000), key = pageKey();
-    return { url: location.href, title: document.title, text, actions, guards, omitted, pageKey: key,
+    return { url: location.href, title: document.title, text, actions, disabled, person: person(), guards, omitted, pageKey: key,
       marker: JSON.stringify([key, document.title, text, actions]) };
   };
 
@@ -139,7 +169,8 @@ globalThis.__aa ||= (() => {
     if (!e?.isConnected || !visible(e)) return null;
     const scope = commitScope(e);
     const found = { url: location.href, control: name(e), fields: fieldsIn(scope), text: scope.innerText.trim().slice(0, 4000) };
-    return { ...found, digest: JSON.stringify([id, found]) };
+    const { x, y, width, height } = e.getBoundingClientRect();
+    return { ...found, digest: JSON.stringify([id, found]), rect: { x, y, width, height } };
   };
 
   // While the agent is acting, re-check at the last moment: as the click or submit reaches the page.
@@ -255,5 +286,5 @@ globalThis.__aa ||= (() => {
   };
 
   const isFresh = (marker) => read()?.marker === marker;
-  return { read, prepare, release, details, settle, focusSettled, accepted, typed, isFresh };
+  return { read, prepare, release, details, settle, focusSettled, accepted, typed, idle, isFresh };
 })();
