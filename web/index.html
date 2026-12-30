@@ -62,7 +62,8 @@
   .wall { position: absolute; inset: 0; width: 100%; height: 100%; }
   .screen { position: relative; width: min(100vw - min(420px, 100vw) - 76px, (100vh - 158px) * 16 / 9); aspect-ratio: 16 / 9; }
   .glass { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgb(70 25 0 / .14), 0 34px 70px -22px rgb(90 30 0 / .55); }
-  iframe { width: 100%; height: 100%; border: 0; display: block; }
+  /* The player never draws larger than the VM's screen and pads the rest in black, so it stays at that size and is scaled. */
+  iframe { width: 1280px; height: 720px; border: 0; display: block; transform-origin: 0 0; }
   #cursor { --edge: #fff; position: absolute; left: 0; top: 0; width: 34px; height: 34px; pointer-events: none; opacity: 0; transition: left .14s var(--ease), top .14s var(--ease), opacity .25s; filter: drop-shadow(0 2px 3px rgb(0 0 0 / .3)); }
   #cursor.on { opacity: 1; }
   #cursor::before { content: ""; position: absolute; left: -20px; top: -20px; width: 60px; height: 60px; border-radius: 50%; background: radial-gradient(circle, rgb(74 168 255 / .6), rgb(74 168 255 / 0) 68%); }
@@ -188,6 +189,7 @@
     if (drawn !== state.steps.length || a || over || state.phase === "person") $("thread").scrollTop = $("thread").scrollHeight;
     drawn = state.steps.length;
   };
+  new ResizeObserver(([{ contentRect }]) => { document.querySelector("iframe").style.transform = `scale(${contentRect.width / 1280})`; }).observe(document.querySelector(".glass"));
   const draw = () => { if (state) $("clock").textContent = seconds(state.activeMs + (state.ticking ? performance.now() - received : 0), state.ticking ? 1 : 2); requestAnimationFrame(draw); };
   draw();
   const post = async (path, body) => {
